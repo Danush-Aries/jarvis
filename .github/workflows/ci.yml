@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,3 +23,9 @@ jobs:
           pip install -e ".[all]"
       - name: Smoke tests (offline)
         run: python tests/smoke.py
+      - name: Web contract and provider fallback tests
+        run: python -m unittest discover -s tests
+      - name: Check packaged dashboard
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          python -c "from zipfile import ZipFile; import glob; ZipFile(glob.glob('dist/*.whl')[0]).getinfo('jarvis/interfaces/web/static/index.html')"
