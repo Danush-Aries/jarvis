@@ -1,6 +1,6 @@
-# Jarvis — Zero-API-Key Autonomous AI Assistant
+# Jarvis — Multi-provider AI assistant
 
-> **One core. Four interfaces. Six LLM providers. Runs on your Claude Max subscription — no API key required.**
+> **A multi-provider AI assistant with terminal, web, voice and local-model support. Authentication requirements depend on the selected provider.**
 
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Danush-Aries/jarvis/ci.yml?branch=main&style=flat-square" alt="build">
@@ -14,7 +14,7 @@
 
 Every "AI assistant" project I tried either burned my API budget in a weekend or locked me into one provider. Jarvis routes every task through whichever LLM is actually reachable — starting with your `claude` CLI (Claude Max/Pro OAuth, no API key), falling through Anthropic/OpenAI/Groq/Gemini/DeepSeek if keys exist, and always ending at a local Ollama fallback. It also has hands: OpenClaw drives the desktop, Hermes chains desktop+browser+shell to finish real tasks, and the voice loop wakes on "hey jarvis".
 
-## Try it in 60 seconds
+## Quickstart
 
 ```bash
 git clone https://github.com/Danush-Aries/jarvis && cd jarvis
@@ -26,7 +26,7 @@ jarvis ask --agent hermes "open my email and summarise the top 3"
 jarvis voice                  # "hey jarvis, ..."
 ```
 
-No `ANTHROPIC_API_KEY`? If you're logged into `claude` (Max/Pro), it just works — every task tier defaults to `claude-code/sonnet`. No subscription either? `ollama pull llama3.1` and it falls back locally.
+No `ANTHROPIC_API_KEY`? If you're logged into `claude` (Max/Pro), the CLI can be used — every task tier defaults to `claude-code/sonnet`. No subscription either? `ollama pull llama3.1` and it falls back locally.
 
 ## How it works
 
