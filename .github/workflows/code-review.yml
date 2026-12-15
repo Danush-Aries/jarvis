@@ -1,0 +1,69 @@
+name: Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install review tools
+        run: |
+          pip install -q ruff mypy bandit pytest
+      - name: Run linting
+        run: |
+          ruff check . --output-format=github || true
+      - name: Run type checking
+        run: |
+          mypy . --ignore-missing-imports || true
+      - name: Run security scan
+        run: |
+          bandit -r . -f json -o bandit-report.json || true
+      - name: Run tests
+        run: |
+          pytest -v --tb=short || true
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## 🤖 Code Review Results\n\n';
+            
+            try {
+              const ruff = fs.readFileSync('ruff-report.txt', 'utf8');
+              if (ruff.trim()) body += '### Ruff Lint\n```\n' + ruff + '\n```\n\n';
+            } catch {}
+            
+            try {
+              const mypy = fs.readFileSync('mypy-report.txt', 'utf8');
+              if (mypy.trim()) body += '### MyPy Types\n```\n' + mypy + '\n```\n\n';
+            } catch {}
+            
+            try {
+              const bandit = JSON.parse(fs.readFileSync('bandit-report.json', 'utf8'));
+              if (bandit.results?.length) {
+                body += '### Bandit Security\n';
+                bandit.results.slice(0, 10).forEach(r => {
+                  body += `- **${r.severity}**: ${r.issue_text} (${r.filename}:${r.line_number})\n`;
+                });
+                body += '\n';
+              }
+            } catch {}
+            
+            github.rest.issues.createComment({
+              issue_number: context.payload.pull_request.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body
+            });
