@@ -1,18 +1,24 @@
 # Jarvis — Zero-API-Key Autonomous AI Assistant
 
-> **One core. Four interfaces. Six LLM providers. Runs on your Claude Max subscription — no API key required.**
+> **One core, four interfaces and configurable provider fallback. Run locally with Ollama.**
 
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Danush-Aries/jarvis/ci.yml?branch=main&style=flat-square" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-00ff41?style=flat-square" alt="license">
-  <img src="https://img.shields.io/badge/made%20with-Python%203.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
+  <img src="https://img.shields.io/badge/made%20with-Python%203.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/Claude%20Max-supported-D97757?style=flat-square&logo=anthropic&logoColor=white" alt="claude">
   <img src="https://img.shields.io/badge/Ollama-fallback-000000?style=flat-square&logo=ollama&logoColor=white" alt="ollama">
 </p>
 
 ## Why this exists
 
-Every "AI assistant" project I tried either burned my API budget in a weekend or locked me into one provider. Jarvis routes every task through whichever LLM is actually reachable — starting with your `claude` CLI (Claude Max/Pro OAuth, no API key), falling through Anthropic/OpenAI/Groq/Gemini/DeepSeek if keys exist, and always ending at a local Ollama fallback. It also has hands: OpenClaw drives the desktop, Hermes chains desktop+browser+shell to finish real tasks, and the voice loop wakes on "hey jarvis".
+Jarvis runs a CLI, web dashboard, voice interface and scheduler over one task router.
+The router walks each configured tier in order, skipping unavailable providers and
+falling back after provider errors. The checked-in chat tier prefers the Anthropic
+API, then Claude CLI, then local Ollama. The CLI requires an existing login.
+OpenAI, Groq, Gemini and DeepSeek require both credentials and model entries
+in the selected tier. Provider support does not guarantee that a particular model
+ID is still served. Check your account before enabling a paid route.
 
 ## Try it in 60 seconds
 
@@ -22,11 +28,25 @@ git clone https://github.com/Danush-Aries/jarvis && cd jarvis
 source .venv/bin/activate
 jarvis doctor                 # what's live on this box
 jarvis chat                   # terminal chat
-jarvis ask --agent hermes "open my email and summarise the top 3"
+jarvis ask "Give me a short Python study plan"
 jarvis voice                  # "hey jarvis, ..."
 ```
 
-No `ANTHROPIC_API_KEY`? If you're logged into `claude` (Max/Pro), it just works — every task tier defaults to `claude-code/sonnet`. No subscription either? `ollama pull llama3.1` and it falls back locally.
+For a local-only setup, install and start Ollama, run `ollama pull llama3.1`,
+and configure the relevant tiers in `config.yaml` with just `ollama/llama3.1`.
+Keep the dashboard on loopback. It exposes local capabilities and task execution
+without user authentication.
+
+### Offline checks
+
+Use Python 3.10 or newer in a fresh virtual environment. These checks use
+test doubles for the kernel and provider responses. No model accounts are needed.
+
+```bash
+python -m pip install -e '.[web]'
+python tests/smoke.py
+python -m unittest discover -s tests
+```
 
 ## How it works
 
@@ -66,7 +86,7 @@ jarvis doctor            # capability report
 - **`claude-code/*`** (e.g. `claude-code/sonnet`, `claude-code/haiku`) — routes through the `claude` CLI using your **Claude Max/Pro subscription** (OAuth, no API key). Runs as `claude -p --output-format json --strict-mcp-config --setting-sources user` — the last two flags cut cold start from minutes to ~4s.
 - **`claude-*`** (no prefix, e.g. `claude-sonnet-4-6`) — paid **Anthropic API** via LiteLLM, used only if `ANTHROPIC_API_KEY` is set.
 - **Everything else** (`openai/*`, `groq/*`, `gemini/*`, `deepseek/*`, …) — via LiteLLM when the matching key is present.
-- **`ollama/*`** — always-available local fallback.
+- **`ollama/*`** — local fallback when the server and requested model are available.
 
 The subscription completion path has no native function-calling. To actually *act* on the Max plan, the `claude.code` skill delegates a full agentic Claude Code run — its own tools, MCP servers, and skills — that can read/write files and run commands.
 
@@ -132,7 +152,7 @@ Available to agents on next start.
 
 ## Stack
 
-Python 3.11+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
+Python 3.10+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
 
 ## Autonomy & safety
 
