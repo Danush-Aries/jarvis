@@ -7,7 +7,7 @@ name = "jarvis-assistant"
 version = "0.1.0"
 description = "Jarvis — a portable, multi-provider, multi-interface autonomous AI assistant"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "litellm>=1.40",
     "pydantic>=2.6",

@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Danush-Aries/jarvis/ci.yml?branch=main&style=flat-square" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-00ff41?style=flat-square" alt="license">
-  <img src="https://img.shields.io/badge/made%20with-Python%203.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
+  <img src="https://img.shields.io/badge/made%20with-Python%203.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/Claude%20Max-supported-D97757?style=flat-square&logo=anthropic&logoColor=white" alt="claude">
   <img src="https://img.shields.io/badge/Ollama-fallback-000000?style=flat-square&logo=ollama&logoColor=white" alt="ollama">
 </p>
@@ -40,7 +40,7 @@ without user authentication.
 
 ### Offline checks
 
-Use Python 3.10 or newer in a fresh virtual environment. These checks use
+Use Python 3.11 or newer in a fresh virtual environment. These checks use
 test doubles for the kernel and provider responses. No model accounts are needed.
 
 ```bash
@@ -157,7 +157,7 @@ Available to agents on next start.
 
 ## Stack
 
-Python 3.10+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
+Python 3.11+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
 
 ## Autonomy & safety
 

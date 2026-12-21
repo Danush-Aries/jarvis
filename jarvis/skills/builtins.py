@@ -35,7 +35,7 @@ async def shell_run(command: str, timeout: int = 120) -> str:
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return f"[timeout after {timeout}s]"
     text = (out or b"").decode("utf-8", "replace")

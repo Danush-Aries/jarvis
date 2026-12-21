@@ -73,7 +73,7 @@ async def _run(cmd: list[str], stdin_text: str, timeout: int) -> dict[str, Any]:
         out, err = await asyncio.wait_for(
             proc.communicate(stdin_text.encode("utf-8")), timeout=timeout
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         raise RuntimeError(f"claude CLI timed out after {timeout}s") from None
     if proc.returncode != 0 and not out:
@@ -130,7 +130,7 @@ async def adelegate(objective: str, cwd: str | None = None, autonomous: bool = F
         out, err = await asyncio.wait_for(
             proc.communicate(objective.encode("utf-8")), timeout=timeout
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return f"[claude delegate timed out after {timeout}s]"
     try:

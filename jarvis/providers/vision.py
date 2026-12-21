@@ -63,7 +63,7 @@ async def _via_claude(image_path: str, instruction: str, model: str = "sonnet") 
     try:
         out, _ = await asyncio.wait_for(proc.communicate(prompt.encode()), timeout=120)
         return json.loads(out.decode("utf-8", "replace")).get("result", "")
-    except (asyncio.TimeoutError, OSError, ValueError, AttributeError) as exc:
+    except (TimeoutError, OSError, ValueError, AttributeError) as exc:
         return f"[claude vision failed: {exc}]"
 
 

@@ -36,7 +36,7 @@ async def _run(*args: str, timeout: float = 15) -> tuple[int, str, str]:
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return 124, "", f"timed out after {timeout}s"
     return (

@@ -44,7 +44,7 @@ def _make_handler(project_path: Path, base_cmd: list[str]):
         )
         try:
             out, _ = await asyncio.wait_for(proc.communicate(), timeout=900)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             return "[project run timed out after 900s]"
         return (out or b"").decode("utf-8", "replace")[:20000]

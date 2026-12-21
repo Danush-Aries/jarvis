@@ -33,7 +33,7 @@ async def _run(cmd: list[str], timeout: int = 30) -> str:
         return f"[error launching {cmd[0]}: {exc}]"
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return f"[timeout: {' '.join(cmd)}]"
     return (out or b"").decode("utf-8", "replace").strip()
