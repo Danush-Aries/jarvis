@@ -3,8 +3,8 @@
 Optional: requires the 'web' extra. `serve()` errors cleanly if FastAPI/uvicorn
 are not installed.
 """
-from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -16,15 +16,14 @@ def build_app():
         from fastapi.responses import FileResponse, JSONResponse
         from fastapi.staticfiles import StaticFiles
         from pydantic import BaseModel
-    except Exception as exc:  # pragma: no cover
+    except ImportError as exc:  # pragma: no cover
         raise SystemExit(
-            "Web extra not installed. Run: pip install 'jarvis-assistant[web]'"
+            "Web extra not installed. Run: pip install -e '.[web]'"
         ) from exc
 
     from ...core.context import RequestContext
     from ...core.kernel import Kernel
 
-    app = FastAPI(title="Jarvis")
     state: dict[str, Kernel] = {}
 
     class Ask(BaseModel):
@@ -32,14 +31,15 @@ def build_app():
         session_id: str = "web"
         agent: str | None = None
 
-    @app.on_event("startup")
-    async def _startup() -> None:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
         state["kernel"] = await Kernel.create()
+        try:
+            yield
+        finally:
+            await state.pop("kernel").close()
 
-    @app.on_event("shutdown")
-    async def _shutdown() -> None:
-        if "kernel" in state:
-            await state["kernel"].close()
+    app = FastAPI(title="Jarvis", lifespan=lifespan)
 
     @app.get("/api/health")
     async def health():
@@ -72,7 +72,10 @@ def build_app():
 
 
 def serve(host: str | None = None, port: int | None = None) -> None:
-    import uvicorn
+    try:
+        import uvicorn
+    except ImportError as exc:
+        raise SystemExit("Web extra not installed. Run: pip install -e '.[web]'") from exc
 
     from ...core.config import load_settings
 

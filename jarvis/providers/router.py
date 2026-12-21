@@ -55,9 +55,9 @@ class Router:
         if not chain:
             raise NoUsableModelError(
                 f"No usable model for task '{task}'. Set an API key or start Ollama "
-                f"(ollama serve && ollama pull llama3.1)."
+                f"(ollama serve, then ollama pull llama3.1 in another terminal)."
             )
-        last_err: Exception | None = None
+        last_error_type = "unknown error"
         for model in chain:
             # Claude Max/Pro subscription path: route through the `claude` CLI,
             # not the API. Native function-calling isn't exposed here, so tools
@@ -68,8 +68,8 @@ class Router:
                 try:
                     text = await claude_code.acomplete(messages, model=model)
                     return {"model": model, "content": text, "tool_calls": None, "raw": text}
-                except Exception as exc:
-                    last_err = exc
+                except Exception as exc:  # noqa: BLE001 - isolate CLI failures like other providers
+                    last_error_type = type(exc).__name__
                     continue
 
             params = self._params_for(model)
@@ -88,7 +88,7 @@ class Router:
                     "tool_calls": getattr(choice, "tool_calls", None),
                     "raw": choice,
                 }
-            except Exception as exc:  # fall through to next model in the chain
-                last_err = exc
+            except Exception as exc:  # noqa: BLE001 - each provider has its own SDK errors
+                last_error_type = type(exc).__name__
                 continue
-        raise NoUsableModelError(f"All models failed for task '{task}': {last_err}")
+        raise NoUsableModelError(f"All models failed for task '{task}': {last_error_type}")

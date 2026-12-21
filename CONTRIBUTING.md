@@ -10,8 +10,7 @@ Thanks for taking the time to contribute!
 5. **CI** must be green before merge (GitHub Actions runs automatically)
 
 ## Style
-- Python: `ruff` + `pytest` (installed via `pip install -e ".[dev]"`)
-- TypeScript: follow existing `tsc` strict settings
+- Python: `ruff` + `pytest` (install with `python -m pip install -e ".[web]" ruff pytest`)
 - Keep README badges and docs in sync with behaviour changes
 
 ## Questions?

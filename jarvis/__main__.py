@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -25,8 +26,8 @@ def chat(
 
 @app.command()
 def ask(
-    prompt: list[str] = typer.Argument(..., help="The request."),
-    agent: str = typer.Option(None, help="Force agent: chat|coding|hacking|automation|openclaw|hermes."),
+    prompt: Annotated[list[str], typer.Argument(help="The request.")],
+    agent: str = typer.Option(None, help="Force agent: chat|coding|hacking|automation|openclaw|trader|hermes."),
     session: str = typer.Option("default", help="Conversation/session id (for memory continuity)."),
     autonomous: bool = typer.Option(None, "--autonomous/--approve",
                                     help="Override config: full-auto vs ask-before-acting."),
@@ -52,7 +53,7 @@ def doctor() -> None:
         t.add_row(str(k), json.dumps(v) if not isinstance(v, str) else v)
     console.print(t)
     if not caps.has_any_provider:
-        console.print("[red]No provider![/] Set an API key or run: ollama serve && "
+        console.print("[red]No provider![/] Set an API key or run: ollama serve, then in another terminal: "
                       "ollama pull llama3.1")
 
 
@@ -60,8 +61,8 @@ def doctor() -> None:
 def skills(no_mcp: bool = typer.Option(False, "--no-mcp")) -> None:
     """List all registered skills."""
     from .core.config import load_settings
-    from .skills.loader import load_all_skills
     from .skills.base import registry
+    from .skills.loader import load_all_skills
 
     settings = load_settings()
     stats = asyncio.run(load_all_skills(settings, with_mcp=not no_mcp))

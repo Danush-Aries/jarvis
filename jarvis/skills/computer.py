@@ -12,7 +12,6 @@ the Playwright MCP server, surfaced via the MCP bridge as `mcp.playwright.*`.
 from __future__ import annotations
 
 import asyncio
-import os
 import shutil
 import sys
 import time
@@ -51,7 +50,7 @@ async def _spawn_detached(cmd: list[str]) -> None:
             stdin=asyncio.subprocess.DEVNULL,
             start_new_session=True,
         )
-    except Exception:
+    except (OSError, ValueError):
         pass
 
 
@@ -198,14 +197,17 @@ async def clipboard_set(text: str) -> str:
     """Put text on the system clipboard."""
     if _IS_MAC:
         proc = await asyncio.create_subprocess_exec("pbcopy", stdin=asyncio.subprocess.PIPE)
-        await proc.communicate(text.encode()); return "copied"
+        await proc.communicate(text.encode())
+        return "copied"
     if shutil.which("wl-copy"):
         proc = await asyncio.create_subprocess_exec("wl-copy", stdin=asyncio.subprocess.PIPE)
-        await proc.communicate(text.encode()); return "copied"
+        await proc.communicate(text.encode())
+        return "copied"
     if shutil.which("xclip"):
         proc = await asyncio.create_subprocess_exec(
             "xclip", "-selection", "clipboard", stdin=asyncio.subprocess.PIPE)
-        await proc.communicate(text.encode()); return "copied"
+        await proc.communicate(text.encode())
+        return "copied"
     return "[no clipboard backend]"
 
 

@@ -114,11 +114,11 @@ def _open_browser(url: str) -> None:
         if shutil.which(cmd[0]):
             subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
-    try:
-        import webbrowser
+    import webbrowser
 
+    try:
         webbrowser.open(url)
-    except Exception:
+    except (OSError, webbrowser.Error):
         pass
 
 
@@ -131,7 +131,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path.startswith("/state"):
             self._send(json.dumps(get_state()).encode(), "application/json")
         else:

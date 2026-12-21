@@ -107,6 +107,8 @@ class Agent:
         if any(matches(p) for p in patterns):
             if skill_name == "shell.run" and is_destructive_command(args.get("command", "")):
                 return False, "destructive shell command blocked by autonomy gate"
+            if skill_name in ("http.post", "net.send"):
+                return False, "outbound send blocked by autonomy gate"
             if is_money_order(skill_name):
                 return False, "real-money order blocked — explicitly approve to place it"
         return True, "ok"
@@ -121,8 +123,8 @@ class Agent:
         if chain and keychain.provider_of(chain[0]) == "claude-code" and claude_sdk.available():
             try:
                 return await self._run_sdk(ctx, settings, history, chain[0])
-            except Exception:
-                pass  # fall back to the per-call CLI path on any SDK trouble
+            except Exception:  # noqa: BLE001, S110 - optional SDK can raise provider-specific errors
+                pass  # fall back to the per-call CLI path
 
         tools = self.tools()
         system = system_preamble() + "\n\n" + self.system + (
@@ -150,13 +152,13 @@ class Agent:
                 for tc in tool_calls:
                     try:
                         args = json.loads(tc.function.arguments or "{}")
-                    except Exception:
+                    except (TypeError, ValueError):
                         args = {}
                     parsed.append((tc.id, tc.function.name, args))
                 outputs = await asyncio.gather(*(
                     self._dispatch(settings, ctx, resp, name, args)
                     for _id, name, args in parsed))
-                for (tc_id, _n, _a), output in zip(parsed, outputs):
+                for (tc_id, _n, _a), output in zip(parsed, outputs, strict=True):
                     messages.append({
                         "role": "tool", "tool_call_id": tc_id, "content": output[:12000],
                     })
@@ -179,8 +181,9 @@ class Agent:
             # 3) No tool call -> final answer. But if the model DEFLECTED instead
             # of acting (claimed tools unavailable / told the user to run commands),
             # don't accept that — fall back to a real agentic run that can act.
-            if tools and not resp.steps and _looks_like_refusal(content):
-                fixed = await self._delegate_fallback(ctx, resp)
+            if (tools and not resp.steps and _looks_like_refusal(content)
+                    and any(keychain.provider_of(m) == "claude-code" for m in chain)):
+                fixed = await self._delegate_fallback(ctx, settings, resp)
                 if fixed:
                     return resp
             resp.text = content
@@ -226,16 +229,17 @@ class Agent:
         resp.text = text
         # If it still somehow deflected without acting, fall back to a real run.
         if not resp.steps and _looks_like_refusal(text):
-            if await self._delegate_fallback(ctx, resp):
-                return resp
+            await self._delegate_fallback(ctx, settings, resp)
         return resp
 
-    async def _delegate_fallback(self, ctx: RequestContext, resp: Response) -> str | None:
+    async def _delegate_fallback(self, ctx: RequestContext, settings: Settings,
+                                 resp: Response) -> str | None:
         """Last resort so Jarvis never just refuses: hand the task to an agentic
         Claude Code run that has real tools and will actually do it."""
         from ..providers import claude_code
 
-        if not claude_code.available():
+        autonomous = ctx.autonomous if ctx.autonomous is not None else settings.autonomous
+        if not autonomous or not claude_code.available():
             return None
         out = await claude_code.adelegate(
             objective=(f"{ctx.text}\n\nDo this now using your own tools (shell, etc.) "
@@ -280,7 +284,7 @@ class Agent:
             # Wrong/missing args — tell the model the schema so it can self-repair.
             props = ", ".join((sk.parameters or {}).get("properties", {}).keys())
             return f"[arg error: {exc}. {name} accepts: {props}. Retry with correct args.]"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate third-party skills
             return f"[skill error: {exc}. Try a different approach or tool.]"
         if cache_key:
             _result_cache[cache_key] = (time.time(), out)
@@ -293,7 +297,7 @@ _REFUSAL = re.compile(
     r"you can run|run .*yourself|can'?t actually|cannot actually|need(?:s)? to be "
     r"connected|curl |(?:don'?t|do not|doesn'?t) have (?:direct )?access|no (?:direct )?"
     r"access|can'?t access|cannot access|not able to|unable to|i'?m afraid i|"
-    r"i don'?t have the ability|no way to", re.I)
+    r"i don'?t have the ability|no way to", re.IGNORECASE)
 
 
 def _looks_like_refusal(text: str) -> bool:
@@ -332,7 +336,7 @@ def _extract_tool_call(content: str) -> tuple[str, dict[str, Any]] | None:
     for raw in candidates:
         try:
             obj = json.loads(raw)
-        except Exception:
+        except ValueError:
             continue
         if isinstance(obj, dict) and isinstance(obj.get("tool"), str):
             args = obj.get("args") or obj.get("arguments") or {}

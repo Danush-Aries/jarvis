@@ -36,7 +36,7 @@ def _parse_action(text: str) -> dict:
         return {"action": "done", "reason": text[:200]}
     try:
         return json.loads(m.group(0))
-    except Exception:
+    except ValueError:
         return {"action": "done", "reason": text[:200]}
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 
 from ..agents.registry import route
 from ..memory.store import MemoryStore
@@ -22,7 +23,7 @@ class Kernel:
         self._skill_stats: dict[str, int] = {}
 
     @classmethod
-    async def create(cls, config_path: str | None = None, with_mcp: bool = True) -> "Kernel":
+    async def create(cls, config_path: str | None = None, with_mcp: bool = True) -> Kernel:
         settings = load_settings(config_path)
         caps = probe(settings)
         router = Router(settings, caps)
@@ -36,7 +37,7 @@ class Kernel:
         if not self.caps.has_any_provider:
             return Response(
                 error="No LLM provider available. Set an API key (e.g. ANTHROPIC_API_KEY) "
-                "or run Ollama: `ollama serve && ollama pull llama3.1`.",
+                "or run Ollama: `ollama serve`, then `ollama pull llama3.1` in another terminal.",
                 text="I can't reach any model right now.",
             )
         history = await self.memory.history(ctx.session_id)
@@ -59,7 +60,7 @@ class Kernel:
         except NoUsableModelError as exc:
             return Response(agent=agent.name, error=str(exc),
                             text="Every model in the chain failed — try again or check provider keys.")
-        except Exception as exc:  # never let a model/tool error crash the frontend
+        except Exception as exc:  # noqa: BLE001 - never let a model/tool error crash the frontend
             await self.memory.journal("error", detail=str(exc)[:200],
                                       session_id=ctx.session_id, agent=agent.name, status="error")
             return Response(agent=agent.name, error=str(exc),
@@ -80,7 +81,7 @@ class Kernel:
     _LEARN = re.compile(
         r"\b(my name is|i am|i'm|i like|i prefer|i use|i live in|i work|"
         r"remember that|note that|call me|my favorite|my favourite)\b[^.?!\n]{2,80}",
-        re.I)
+        re.IGNORECASE)
 
     async def _auto_learn(self, text: str) -> None:
         try:
@@ -90,7 +91,7 @@ class Kernel:
                 if not any(fact.lower() == e["value"].lower() for e in existing):
                     await self.memory.remember(f"user-said-{abs(hash(fact)) % 100000}",
                                                fact, tags="auto,preference")
-        except Exception:
+        except sqlite3.Error:
             pass
 
     async def close(self) -> None:
@@ -100,9 +101,8 @@ class Kernel:
             for sess in list(claude_sdk._pool.values()):
                 await sess.close()
             claude_sdk._pool.clear()
-        except Exception:
-            pass
-        await self.memory.close()
+        finally:
+            await self.memory.close()
 
     def skill_stats(self) -> dict[str, int]:
         return self._skill_stats

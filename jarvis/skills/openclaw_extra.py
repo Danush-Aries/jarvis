@@ -11,7 +11,6 @@ In-browser fine-grained control still lives in the Playwright MCP server.
 from __future__ import annotations
 
 import asyncio
-import os
 import shutil
 import time
 from pathlib import Path

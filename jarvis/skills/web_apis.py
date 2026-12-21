@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from ._http import API_ERRORS
 from .base import skill
 
 _UA = {"User-Agent": "Mozilla/5.0 (jarvis)"}
@@ -46,7 +47,7 @@ async def weather_now(location: str) -> str:
                 f"(humidity {cur['relative_humidity_2m']}%, wind "
                 f"{cur['wind_speed_10m']} km/h). Today {d['temperature_2m_min'][0]}–"
                 f"{d['temperature_2m_max'][0]}°C.")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[weather failed: {exc}]"
 
 
@@ -59,7 +60,7 @@ async def web_wiki(topic: str) -> str:
         d = await _get("https://en.wikipedia.org/api/rest_v1/page/summary/"
                        + topic.strip().replace(" ", "_"))
         return d.get("extract") or f"[no summary for {topic}]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[wiki failed: {exc}]"
 
 
@@ -74,7 +75,7 @@ async def fx_convert(amount: float, from_ccy: str, to_ccy: str) -> str:
             "amount": amount, "from": from_ccy.upper(), "to": to_ccy.upper()})
         val = d["rates"].get(to_ccy.upper())
         return f"{amount} {from_ccy.upper()} = {val:,.2f} {to_ccy.upper()} (ECB {d['date']})"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[fx failed: {exc}]"
 
 
@@ -92,7 +93,7 @@ async def crypto_price(ids: str) -> str:
         return "  ".join(
             f"{k}: ${v['usd']:,.2f} ({v.get('usd_24h_change', 0):+.1f}%/24h)"
             for k, v in d.items())
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[crypto failed: {exc}]"
 
 
@@ -107,7 +108,7 @@ async def news_top(count: int = 5) -> str:
             it = await _get(f"https://hacker-news.firebaseio.com/v0/item/{i}.json")
             out.append(f"- {it.get('title', '?')} ({it.get('score', 0)} pts)")
         return "\n".join(out)
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[news failed: {exc}]"
 
 
@@ -120,7 +121,7 @@ async def dict_define(word: str) -> str:
         d = await _get("https://api.dictionaryapi.dev/api/v2/entries/en/" + word.strip())
         m = d[0]["meanings"][0]
         return f"{word} ({m['partOfSpeech']}): {m['definitions'][0]['definition']}"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[define failed: {exc}]"
 
 
@@ -134,7 +135,7 @@ async def net_ip_info(ip: str = "") -> str:
             return f"[ip lookup failed: {d.get('message')}]"
         return (f"{d['query']}: {d.get('city')}, {d.get('regionName')}, {d.get('country')} "
                 f"— {d.get('isp')} (lat {d.get('lat')}, lon {d.get('lon')})")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[ip_info failed: {exc}]"
 
 
@@ -144,7 +145,7 @@ async def fun_joke() -> str:
     try:
         d = await _get("https://icanhazdadjoke.com/", headers={"Accept": "application/json"})
         return d.get("joke", "[no joke]")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[joke failed: {exc}]"
 
 
@@ -162,5 +163,5 @@ async def country_info(name: str) -> str:
         ccy = ", ".join(c.get("currencies", {}).keys())
         return (f"{c['name']['common']}: capital {', '.join(c.get('capital', ['?']))}, "
                 f"pop {c.get('population', 0):,}, currency {ccy}, region {c.get('region')}")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[country failed: {exc}]"

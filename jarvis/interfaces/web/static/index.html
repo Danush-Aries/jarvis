@@ -33,8 +33,13 @@ const log = document.getElementById('log');
 const box = document.getElementById('box');
 function add(cls, meta, text, steps) {
   const d = document.createElement('div'); d.className = 'msg ' + cls;
-  let s = steps && steps.length ? `<div class="steps">${steps.map(x=>'· '+x.skill).join('  ')}</div>` : '';
-  d.innerHTML = `<div class="meta">${meta}</div>${s}<div>${text.replace(/</g,'&lt;')}</div>`;
+  function line(cls, value) {
+    const el = document.createElement('div');
+    el.className = cls; el.textContent = value; d.appendChild(el);
+  }
+  line('meta', meta);
+  if (steps?.length) line('steps', steps.map(x=>'· '+x.skill).join('  '));
+  line('', text);
   log.appendChild(d); log.scrollTop = log.scrollHeight;
 }
 async function health(){

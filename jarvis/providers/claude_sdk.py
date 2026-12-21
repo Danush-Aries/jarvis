@@ -18,7 +18,7 @@ _ALIASES = {"claude-sonnet-4-6": "sonnet", "claude-3-5-haiku-latest": "haiku",
 def available() -> bool:
     try:
         import claude_agent_sdk  # noqa: F401
-    except Exception:
+    except ImportError:
         return False
     return shutil.which("claude") is not None
 
@@ -53,9 +53,10 @@ class WarmSession:
         sdk_tools, allowed = [], []
         for sk in self.skills:
             allowed.append(f"mcp__jarvis__{_safe(sk.name)}")
-            schema = sk.parameters if isinstance(sk.parameters, dict) else {}
 
             def make(skill):
+                schema = skill.parameters if isinstance(skill.parameters, dict) else {}
+
                 @tool(_safe(skill.name), (skill.description or skill.name)[:200], schema)
                 async def handler(args):
                     ok, reason = self._gate(skill.name, args or {})
@@ -63,7 +64,7 @@ class WarmSession:
                         return {"content": [{"type": "text", "text": f"[blocked: {reason}]"}]}
                     try:
                         out = await skill.handler(**(args or {}))
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001 - isolate third-party skills
                         out = f"[error: {exc}]"
                     out = out if isinstance(out, str) else str(out)
                     return {"content": [{"type": "text", "text": out[:12000]}]}
@@ -106,7 +107,7 @@ class WarmSession:
         if self._client is not None:
             try:
                 await self._client.__aexit__(None, None, None)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort SDK shutdown
                 pass
             self._client = None
 
@@ -128,7 +129,7 @@ async def prewarm(key: str, model: str, system: str, skills: list) -> None:
     """Spawn a session in the background so the first real request is fast."""
     try:
         await get_session(key, model, system, skills)
-    except Exception:
+    except Exception:  # noqa: BLE001 - prewarming is optional
         _pool.pop(key, None)
 
 
@@ -139,7 +140,7 @@ async def run_agentic(model: str, system: str, skills: list, gate, prompt: str,
         sess = await get_session(key, model, system, skills)
         try:
             return await sess.run(prompt, gate)
-        except Exception:
+        except Exception:  # noqa: BLE001 - retry the SDK session once
             await sess.close()
             _pool.pop(key, None)            # drop a dead session, retry once fresh
             sess = await get_session(key, model, system, skills)

@@ -1,8 +1,6 @@
 """Speech-to-text via faster-whisper. Optional; raises a clear error if absent."""
 from __future__ import annotations
 
-from typing import Optional
-
 
 class STT:
     def __init__(self, model_size: str = "base.en") -> None:
@@ -19,8 +17,8 @@ class STT:
         return " ".join(s.text for s in segments).strip()
 
 
-def try_load(model_size: str = "base.en") -> Optional["STT"]:
+def try_load(model_size: str = "base.en") -> STT | None:
     try:
         return STT(model_size)
-    except Exception:
+    except Exception:  # noqa: BLE001 - optional model loading may fail in native backends
         return None

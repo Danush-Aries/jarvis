@@ -55,7 +55,7 @@ def load_persona() -> str:
             HOME_DIR.mkdir(parents=True, exist_ok=True)
             SOUL_FILE.write_text(_DEFAULT_SOUL, encoding="utf-8")
         return SOUL_FILE.read_text(encoding="utf-8").strip()
-    except Exception:
+    except (OSError, UnicodeError):
         return _DEFAULT_SOUL.strip()
 
 

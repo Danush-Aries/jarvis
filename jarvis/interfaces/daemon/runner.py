@@ -41,7 +41,7 @@ async def run_daemon() -> None:
                 fire, CronTrigger.from_crontab(r["cron"]),
                 args=[r["prompt"], r["id"]], id=r["id"], replace_existing=True,
             )
-        except Exception:
+        except (ValueError, TypeError):
             continue
 
     scheduler.start()

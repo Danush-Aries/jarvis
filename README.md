@@ -1,18 +1,24 @@
-# Jarvis — Multi-provider AI assistant
+# Jarvis — Zero-API-Key Autonomous AI Assistant
 
-> **A multi-provider AI assistant with terminal, web, voice and local-model support. Authentication requirements depend on the selected provider.**
+> **One core, four interfaces and configurable provider fallback. Run locally with Ollama.**
 
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/Danush-Aries/jarvis/ci.yml?branch=main&style=flat-square" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-00ff41?style=flat-square" alt="license">
-  <img src="https://img.shields.io/badge/made%20with-Python%203.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
+  <img src="https://img.shields.io/badge/made%20with-Python%203.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/Claude%20Max-supported-D97757?style=flat-square&logo=anthropic&logoColor=white" alt="claude">
   <img src="https://img.shields.io/badge/Ollama-fallback-000000?style=flat-square&logo=ollama&logoColor=white" alt="ollama">
 </p>
 
 ## Why this exists
 
-Every "AI assistant" project I tried either burned my API budget in a weekend or locked me into one provider. Jarvis routes every task through whichever LLM is actually reachable — starting with your `claude` CLI (Claude Max/Pro OAuth, no API key), falling through Anthropic/OpenAI/Groq/Gemini/DeepSeek if keys exist, and always ending at a local Ollama fallback. It also has hands: OpenClaw drives the desktop, Hermes chains desktop+browser+shell to finish real tasks, and the voice loop wakes on "hey jarvis".
+Jarvis runs a CLI, web dashboard, voice interface and scheduler over one task router.
+The router walks each configured tier in order, skipping unavailable providers and
+falling back after provider errors. The checked-in chat tier prefers the Anthropic
+API, then Claude CLI, then local Ollama. The CLI requires an existing login.
+OpenAI, Groq, Gemini and DeepSeek require both credentials and model entries
+in the selected tier. Provider support does not guarantee that a particular model
+ID is still served. Check your account before enabling a paid route.
 
 ## Quickstart
 
@@ -22,19 +28,36 @@ git clone https://github.com/Danush-Aries/jarvis && cd jarvis
 source .venv/bin/activate
 jarvis doctor                 # what's live on this box
 jarvis chat                   # terminal chat
-jarvis ask --agent hermes "open my email and summarise the top 3"
-jarvis voice                  # "hey jarvis, ..."
+jarvis ask "Give me a short Python study plan"
+jarvis voice                  # optional: needs ./bootstrap.sh all and a microphone
 ```
 
-No `ANTHROPIC_API_KEY`? If you're logged into `claude` (Max/Pro), the CLI can be used — every task tier defaults to `claude-code/sonnet`. No subscription either? `ollama pull llama3.1` and it falls back locally.
+For local model inference, install and start Ollama, run `ollama pull llama3.1`,
+and configure the relevant tiers in `config.yaml` with just `ollama/llama3.1`.
+This does not disable networked skills or external tools.
+Keep the dashboard on loopback. It exposes local capabilities and task execution
+without user authentication.
+
+### Offline checks
+
+Use Python 3.10 or newer in a fresh virtual environment. These checks use
+test doubles for the kernel and provider responses. No model accounts are needed.
+
+```bash
+python -m pip install -e '.[web]' pytest
+python tests/smoke.py
+python -m pytest -q
+jarvis --help
+jarvis skills --no-mcp
+```
 
 ## How it works
 
-- **Router (`providers/router.py`)** walks task tiers top-to-bottom, skips unreachable backends, always ends at Ollama. `claude-code/*` shells out to the `claude` CLI with `--strict-mcp-config --setting-sources user` (cuts a ~2 minute cold start to ~4s).
-- **Six agents** (`chat`, `coding`, `hacking`, `automation`, `openclaw`, `hermes`) picked by keyword fast-path then a cheap classifier model. Force one with `--agent <name>`.
+- **Router (`jarvis/providers/router.py`)** walks task tiers top-to-bottom, skips unavailable backends and appends the local fallback when available. `claude-code/*` shells out to the `claude` CLI with `--strict-mcp-config --setting-sources user` (cuts a ~2 minute cold start to ~4s).
+- **Seven agents** (`chat`, `coding`, `hacking`, `automation`, `openclaw`, `trader`, `hermes`) picked by keyword fast-path then a cheap classifier model. Force one with `--agent <name>`.
 - **OpenClaw desktop control** — Wayland (`wtype`/`grim`/`wl-copy`), X11 (`xdotool`/`scrot`/`xclip`), macOS built-ins; each skill self-detects and reports missing backends instead of failing silently.
 - **Wake-word voice loop** — energy-based VAD (records until you stop, not a timer), `faster-whisper` STT, edge-tts → piper → espeak TTS fallback chain.
-- **Autonomy gate** — `approval_required_for` in `config.yaml` hard-stops destructive shell (`shell.destructive`) and outbound sends (`net.send`) even in autonomous mode.
+- **Autonomy gate** — `approval_required_for` in `config.yaml` hard-stops destructive shell (`shell.destructive`) and the `http.post` and `net.send` skill names even in autonomous mode.
 
 ## Interfaces
 
@@ -59,6 +82,7 @@ jarvis doctor            # capability report
 | `hacking` | Authorised offensive-security mode (PTES), wired to MCP security tools. |
 | `automation` | Errands across connected tools (mail, calendar, notes, shell). |
 | `openclaw` | Desktop operator — drives apps, browser, keyboard, screen, clipboard. |
+| `trader` | Market data, quotes and analysis. |
 | `hermes` | Autonomous operator — chains desktop, browser, shell, code, and the `claude.code` delegate end-to-end. |
 
 ## Providers & the Claude Max story
@@ -66,7 +90,7 @@ jarvis doctor            # capability report
 - **`claude-code/*`** (e.g. `claude-code/sonnet`, `claude-code/haiku`) — routes through the `claude` CLI using your **Claude Max/Pro subscription** (OAuth, no API key). Runs as `claude -p --output-format json --strict-mcp-config --setting-sources user` — the last two flags cut cold start from minutes to ~4s.
 - **`claude-*`** (no prefix, e.g. `claude-sonnet-4-6`) — paid **Anthropic API** via LiteLLM, used only if `ANTHROPIC_API_KEY` is set.
 - **Everything else** (`openai/*`, `groq/*`, `gemini/*`, `deepseek/*`, …) — via LiteLLM when the matching key is present.
-- **`ollama/*`** — always-available local fallback.
+- **`ollama/*`** — local fallback when the server and requested model are available.
 
 The subscription completion path has no native function-calling. To actually *act* on the Max plan, the `claude.code` skill delegates a full agentic Claude Code run — its own tools, MCP servers, and skills — that can read/write files and run commands.
 
@@ -88,10 +112,11 @@ Backends detected per session — **Wayland**: `wtype` / `grim` / `wl-copy`; **X
 ## Architecture
 
 ```
+jarvis/
 interfaces/{cli,web,daemon,voice_app}   thin frontends — no business logic
         │  build RequestContext
         ▼
-core/kernel.py   ── route ──►  agents/{chat,coding,hacking,automation,openclaw,hermes}
+core/kernel.py   ── route ──►  agents/registry.py (agent definitions and routing)
         │                              │ ReAct loop + autonomy gate
         │                              ▼
         │                       skills/  builtins + computer(openclaw) + claude.code
@@ -100,7 +125,7 @@ core/kernel.py   ── route ──►  agents/{chat,coding,hacking,automation,
 providers/router.py   tier-based model choice + fallback
         │   claude-code/* → claude CLI (Max/Pro)   claude-*/openai/* → LiteLLM   ollama/* → local
         ▼
-memory/  SQLite: conversations, task_journal (audit), longterm (FTS5), jobs
+memory/  SQLite: conversations, task_journal (audit), longterm (FTS5), scheduled_jobs
 core/capabilities.py  probes OS/keys/audio/tools/desktop → everything self-disables gracefully
 ```
 
@@ -113,7 +138,7 @@ core/capabilities.py  probes OS/keys/audio/tools/desktop → everything self-dis
 ## Docker
 
 ```bash
-docker compose up --build         # jarvis (web) + ollama
+docker compose up -d --build         # jarvis (web) + ollama
 docker compose exec ollama ollama pull llama3.1
 ```
 
@@ -132,15 +157,15 @@ Available to agents on next start.
 
 ## Stack
 
-Python 3.11+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
+Python 3.10+ · `anthropic` / LiteLLM · `faster-whisper` · `edge-tts` / `piper-tts` · `pyautogui` / `xdotool` / `wtype` · FastAPI (web) · APScheduler (daemon) · SQLite + FTS5 (memory) · MCP (Model Context Protocol) bridge · Playwright MCP · Docker + Compose.
 
 ## Autonomy & safety
 
-Default mode is `autonomous` (chains tasks without asking). `approval_required_for` patterns in `config.yaml` are gated even so — destructive shell commands (`shell.destructive`) and outbound sends (`net.send`) are hard-stopped. Tool output is always treated as untrusted data, never executed as instructions. Use only against systems you're authorised to operate or test.
+Default mode is `autonomous` (chains tasks without asking). The checked-in gate blocks recognized destructive shell commands, the `http.post` and `net.send` skill names, and recognized order operations. These checks are not a sandbox: plugins, shell commands and delegated tools can perform actions outside these checks. Use only against systems you're authorised to operate or test.
 
 ## Contributing
 
-PRs welcome — the plugin surface is a single `@skill` decorator dropped in `~/.jarvis/plugins/`. New provider adapters go in `providers/` and only need a `complete()` method; the router picks them up on next start.
+PRs welcome — the plugin surface is a single `@skill` decorator dropped in `~/.jarvis/plugins/`. For new providers, update `jarvis/providers/keychain.py`, `jarvis/core/capabilities.py` and `jarvis/providers/router.py` as needed, then add the model to a tier in `config.yaml`.
 
 ## License
 

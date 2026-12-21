@@ -193,7 +193,7 @@ def _screen_size() -> tuple[int, int]:
             if monitors:
                 m = monitors[0]
                 return m["width"], m["height"]
-        except Exception:
+        except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError):
             pass
     if shutil.which("xrandr"):
         try:
@@ -204,7 +204,7 @@ def _screen_size() -> tuple[int, int]:
             match = re.search(r"current\s+(\d+)\s*x\s*(\d+)", raw)
             if match:
                 return int(match.group(1)), int(match.group(2))
-        except Exception:
+        except (OSError, subprocess.SubprocessError, ValueError):
             pass
     return 1920, 1080
 
@@ -258,7 +258,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path.startswith("/state"):
             self._send(json.dumps(get_state()).encode(), "application/json")
         else:

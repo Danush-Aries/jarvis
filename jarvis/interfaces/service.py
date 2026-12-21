@@ -51,7 +51,7 @@ WantedBy=default.target
 
 def _systemctl(*args: str) -> tuple[int, str]:
     proc = subprocess.run(["systemctl", "--user", *args],
-                          capture_output=True, text=True)
+                          check=False, capture_output=True, text=True)
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 
@@ -65,7 +65,7 @@ def _install_systemd() -> str:
         out.append(f"systemctl --user {' '.join(args)} -> {'ok' if rc == 0 else msg}")
     # Best-effort: keep it running across logout / from boot.
     linger = subprocess.run(["loginctl", "enable-linger", os.environ.get("USER", "")],
-                            capture_output=True, text=True)
+                            check=False, capture_output=True, text=True)
     out.append("linger enabled" if linger.returncode == 0
                else "linger not enabled (run: sudo loginctl enable-linger $USER)")
     out.append("\nJarvis voice is now always-on. Check: jarvis service status")
@@ -73,8 +73,8 @@ def _install_systemd() -> str:
 
 
 def _status_systemd() -> str:
-    rc, msg = _systemctl("is-active", UNIT_NAME)
-    rc2, msg2 = _systemctl("is-enabled", UNIT_NAME)
+    _, msg = _systemctl("is-active", UNIT_NAME)
+    _, msg2 = _systemctl("is-enabled", UNIT_NAME)
     return f"active: {msg}\nenabled: {msg2}\nlogs: jarvis service logs"
 
 
@@ -94,7 +94,7 @@ def _uninstall_systemd() -> str:
 def _logs_systemd() -> str:
     proc = subprocess.run(
         ["journalctl", "--user", "-u", UNIT_NAME, "-n", "40", "--no-pager"],
-        capture_output=True, text=True)
+        check=False, capture_output=True, text=True)
     return (proc.stdout + proc.stderr).strip() or "(no logs yet)"
 
 
@@ -117,8 +117,8 @@ def _install_launchd() -> str:
     path = Path(os.path.expanduser(f"~/Library/LaunchAgents/{PLIST_LABEL}.plist"))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_plist(), encoding="utf-8")
-    subprocess.run(["launchctl", "unload", str(path)], capture_output=True)
-    rc = subprocess.run(["launchctl", "load", str(path)], capture_output=True, text=True)
+    subprocess.run(["launchctl", "unload", str(path)], check=False, capture_output=True)
+    rc = subprocess.run(["launchctl", "load", str(path)], check=False, capture_output=True, text=True)
     return f"wrote {path}\nlaunchctl load -> {'ok' if rc.returncode == 0 else rc.stderr}"
 
 

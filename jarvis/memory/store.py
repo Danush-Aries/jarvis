@@ -13,7 +13,7 @@ class MemoryStore:
         self.conn = conn
 
     @classmethod
-    async def open(cls) -> "MemoryStore":
+    async def open(cls) -> MemoryStore:
         return cls(await db.connect())
 
     async def close(self) -> None:
@@ -81,5 +81,5 @@ class MemoryStore:
                 (match, limit),
             )
             return [dict(r) for r in await cur.fetchall()]
-        except Exception:
+        except aiosqlite.Error:
             return []

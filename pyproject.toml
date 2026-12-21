@@ -37,3 +37,6 @@ jarvis = "jarvis.__main__:app"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["jarvis*"]
+
+[tool.setuptools.package-data]
+"jarvis.interfaces.web" = ["static/*.html"]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import httpx
 
+from ._http import API_ERRORS
 from .base import skill
 
 _UA = {"User-Agent": "Mozilla/5.0 (jarvis)"}
@@ -55,7 +56,7 @@ async def stock_quote(symbol: str) -> str:
     try:
         data = await _chart(symbol.strip())
         return _fmt_quote(data["meta"])
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[quote failed for {symbol}: {exc}]"
 
 
@@ -80,7 +81,7 @@ async def stock_history(symbol: str, range: str = "1mo") -> str:
         cur = data["meta"].get("currency", "")
         return (f"{symbol} [{range}]  open {first:,.2f} → {last:,.2f} {cur}  "
                 f"({ret:+.2f}%)  high {max(closes):,.2f}  low {min(closes):,.2f}")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[history failed for {symbol}: {exc}]"
 
 
@@ -97,6 +98,6 @@ async def stock_market() -> str:
         try:
             data = await _chart(sym)
             lines.append(f"{label:10s} {_fmt_quote(data['meta'])}")
-        except Exception:
+        except API_ERRORS:
             lines.append(f"{label:10s} [unavailable]")
     return "\n".join(lines)

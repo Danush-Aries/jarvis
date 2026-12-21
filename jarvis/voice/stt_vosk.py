@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 from ..core.config import HOME_DIR
 
@@ -47,15 +46,15 @@ class VoskSTT:
         rec.AcceptWaveform(pcm)
         try:
             return json.loads(rec.FinalResult()).get("text", "").strip()
-        except Exception:
+        except (ValueError, AttributeError):
             return ""
 
 
-def try_load() -> Optional["VoskSTT"]:
+def try_load() -> VoskSTT | None:
     model = _find_model()
     if model is None:
         return None
     try:
         return VoskSTT(model)
-    except Exception:
+    except Exception:  # noqa: BLE001 - Vosk raises plain Exception for bad models
         return None

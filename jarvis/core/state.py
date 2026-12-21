@@ -22,7 +22,7 @@ def set_state(state: str, detail: str = "", transcript: str = "") -> None:
             json.dumps({"state": state, "detail": detail, "transcript": transcript, "t": time.time()}),
             encoding="utf-8",
         )
-    except Exception:
+    except (OSError, ValueError, TypeError):
         pass
 
 
@@ -33,5 +33,5 @@ def get_state() -> dict:
         if time.time() - data.get("t", 0) > 60 and data.get("state") != "idle":
             data["state"] = "idle"
         return data
-    except Exception:
+    except (OSError, ValueError, TypeError, AttributeError):
         return {"state": "idle", "detail": "", "t": 0}

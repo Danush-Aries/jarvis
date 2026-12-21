@@ -23,6 +23,7 @@ from .base import skill
 
 _IS_MAC = platform.system() == "Darwin"
 _IS_LINUX = platform.system() == "Linux"
+_SYSTEM_ERRORS = (OSError, ValueError, TypeError, LookupError, ArithmeticError, RuntimeError)
 
 
 async def _run(*args: str, timeout: float = 15) -> tuple[int, str, str]:
@@ -79,7 +80,7 @@ async def sys_volume(level: int) -> str:
             )
             return f"volume set to {level}%" if rc == 0 else f"[sys.volume failed: {err.strip()}]"
         return "[sys.volume failed: install wpctl (pipewire) or pactl (pulseaudio)]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.volume failed: {exc}]"
 
 
@@ -116,7 +117,7 @@ async def sys_mute(on: bool) -> str:
             )
             return f"audio {state}" if rc == 0 else f"[sys.mute failed: {err.strip()}]"
         return "[sys.mute failed: install wpctl (pipewire) or pactl (pulseaudio)]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.mute failed: {exc}]"
 
 
@@ -159,7 +160,7 @@ async def sys_volume_get() -> str:
             line = out.strip().splitlines()[0] if out.strip() else out.strip()
             return f"volume: {line.strip()}"
         return "[sys.volume_get failed: install wpctl (pipewire) or pactl (pulseaudio)]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.volume_get failed: {exc}]"
 
 
@@ -210,7 +211,7 @@ async def sys_brightness(percent: int) -> str:
                 else f"[sys.brightness failed: {err.strip()}]"
             )
         return "[sys.brightness failed: install brightnessctl, light, or xbacklight]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.brightness failed: {exc}]"
 
 
@@ -247,7 +248,7 @@ async def sys_battery() -> str:
                 status = "unknown"
             reports.append(f"{bat.name}: {cap}% ({status})")
         return "  ".join(reports)
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.battery failed: {exc}]"
 
 
@@ -294,7 +295,7 @@ async def sys_info() -> str:
                 import os as _os
 
                 cores = _os.cpu_count()
-            except Exception:
+            except OSError:
                 cores = "?"
         lines.append(f"CPU: {cpu_model} ({cores} cores)")
 
@@ -348,7 +349,7 @@ async def sys_info() -> str:
             pass
 
         return "\n".join(lines)
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.info failed: {exc}]"
 
 
@@ -396,7 +397,7 @@ async def sys_notify(title: str, message: str) -> str:
             rc, _, err = await _run("notify-send", title, message)
             return "notification sent" if rc == 0 else f"[sys.notify failed: {err.strip()}]"
         return "[sys.notify failed: install notify-send (libnotify)]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.notify failed: {exc}]"
 
 
@@ -426,7 +427,6 @@ async def sys_processes(top: int = 5) -> str:
         rows = out.strip().splitlines()
         if not rows:
             return "[sys.processes: no output]"
-        header = rows[0]
         # Columns: USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND
         lines = [f"{'PID':>7}  {'%MEM':>5}  {'%CPU':>5}  COMMAND"]
         for row in rows[1 : 1 + top]:
@@ -436,7 +436,7 @@ async def sys_processes(top: int = 5) -> str:
             pid, cpu, mem, cmd = cols[1], cols[2], cols[3], cols[10]
             lines.append(f"{pid:>7}  {mem:>5}  {cpu:>5}  {cmd[:60]}")
         return "\n".join(lines)
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.processes failed: {exc}]"
 
 
@@ -483,7 +483,7 @@ async def sys_media(action: str) -> str:
             msg = (err or out).strip() or "no active player"
             return f"[sys.media failed: {msg}]"
         return f"media: {cmd}"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.media failed: {exc}]"
 
 
@@ -524,7 +524,7 @@ async def sys_lock() -> str:
                     return f"screen locked ({locker})"
                 last_err = err.strip() or last_err
         return f"[sys.lock failed: {last_err}; install loginctl/swaylock/hyprlock/i3lock]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.lock failed: {exc}]"
 
 
@@ -558,7 +558,7 @@ async def sys_sleep(mode: str = "suspend") -> str:
             rc, _, err = await _run("pm-suspend")
             return "system suspend" if rc == 0 else f"[sys.sleep failed: {err.strip()}]"
         return "[sys.sleep failed: systemctl not found]"
-    except Exception as exc:
+    except _SYSTEM_ERRORS as exc:
         return f"[sys.sleep failed: {exc}]"
 
 

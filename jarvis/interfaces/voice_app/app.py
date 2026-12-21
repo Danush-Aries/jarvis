@@ -12,16 +12,16 @@ import asyncio
 import queue
 import random
 
-# In-character voice cues (JARVIS from the films).
-_ACK = ["Yes, sir?", "Sir?", "Standing by.", "Go ahead, sir.", "How can I help?"]
-_WORKING = ["On it, sir.", "Right away.", "Let me see.", "One moment, sir.",
-            "Pulling that up now.", "Working on it."]
-
 from ...core.capabilities import probe
 from ...core.config import load_settings
 from ...core.context import RequestContext
 from ...core.kernel import Kernel
 from ...core.state import set_state
+
+# In-character voice cues (JARVIS from the films).
+_ACK = ["Yes, sir?", "Sir?", "Standing by.", "Go ahead, sir.", "How can I help?"]
+_WORKING = ["On it, sir.", "Right away.", "Let me see.", "One moment, sir.",
+            "Pulling that up now.", "Working on it."]
 
 SR = 16000
 BLOCK = int(0.1 * SR)          # 100 ms frames

@@ -63,7 +63,7 @@ async def _via_claude(image_path: str, instruction: str, model: str = "sonnet") 
     try:
         out, _ = await asyncio.wait_for(proc.communicate(prompt.encode()), timeout=120)
         return json.loads(out.decode("utf-8", "replace")).get("result", "")
-    except Exception as exc:
+    except (asyncio.TimeoutError, OSError, ValueError, AttributeError) as exc:
         return f"[claude vision failed: {exc}]"
 
 
@@ -76,7 +76,7 @@ async def see(image_path: str, instruction: str, caps: CapabilityReport,
         if prov in caps.providers:
             try:
                 return await _via_litellm(model, image_path, instruction)
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 - try the next provider
                 continue
 
     if caps.claude_code:
@@ -88,7 +88,7 @@ async def see(image_path: str, instruction: str, caps: CapabilityReport,
         host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
         try:
             return await _via_litellm(f"ollama/{vmodel}", image_path, instruction, api_base=host)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - LiteLLM wraps multiple SDKs
             return f"[ollama vision failed: {exc}]"
 
     return ("[no vision backend: set OPENAI/ANTHROPIC/GEMINI key, log into the "

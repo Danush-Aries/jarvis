@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from ..core.config import PLUGINS_DIR
 
@@ -102,6 +103,6 @@ def load_plugins(directory: Path = PLUGINS_DIR) -> int:
             try:
                 spec.loader.exec_module(module)  # type: ignore[union-attr]
                 count += 1
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 - isolate broken user plugins
                 continue
     return count

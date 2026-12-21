@@ -19,21 +19,22 @@ jobs:
         with: {python-version: "3.12"}
       - name: Install review tools
         run: |
-          pip install -q ruff mypy bandit pytest
+          python -m pip install -q -e ".[web]" ruff mypy bandit pytest
       - name: Run linting
         run: |
-          ruff check . --output-format=github || true
+          ruff check . --output-format=concise | tee ruff-report.txt
+        shell: bash
       - name: Run type checking
         run: |
-          mypy . --ignore-missing-imports || true
+          mypy jarvis --ignore-missing-imports | tee mypy-report.txt || true
       - name: Run security scan
         run: |
-          bandit -r . -f json -o bandit-report.json || true
+          bandit -r jarvis -f json -o bandit-report.json || true
       - name: Run tests
         run: |
-          pytest -v --tb=short || true
+          python -m pytest -v --tb=short
       - name: Comment PR with results
-        if: github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v7
         with:
           script: |
@@ -42,12 +43,12 @@ jobs:
             
             try {
               const ruff = fs.readFileSync('ruff-report.txt', 'utf8');
-              if (ruff.trim()) body += '### Ruff Lint\n```\n' + ruff + '\n```\n\n';
+              if (ruff.trim()) body += '### Ruff Lint\n```\n' + ruff.slice(0, 20000) + '\n```\n\n';
             } catch {}
             
             try {
               const mypy = fs.readFileSync('mypy-report.txt', 'utf8');
-              if (mypy.trim()) body += '### MyPy Types\n```\n' + mypy + '\n```\n\n';
+              if (mypy.trim()) body += '### MyPy Types\n```\n' + mypy.slice(0, 20000) + '\n```\n\n';
             } catch {}
             
             try {
@@ -61,7 +62,7 @@ jobs:
               }
             } catch {}
             
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.payload.pull_request.number,
               owner: context.repo.owner,
               repo: context.repo.repo,

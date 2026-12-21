@@ -2,9 +2,10 @@ services:
   jarvis:
     build: .
     ports:
-      - "8787:8787"
+      - "127.0.0.1:8787:8787"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - OLLAMA_HOST=http://ollama:11434
     volumes:
@@ -16,7 +17,7 @@ services:
   ollama:
     image: ollama/ollama:latest
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_models:/root/.ollama
     restart: unless-stopped

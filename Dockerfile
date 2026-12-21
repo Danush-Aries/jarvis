@@ -13,7 +13,7 @@ COPY jarvis ./jarvis
 COPY config.yaml ./
 
 # Install with web+daemon by default; voice/cloud are opt-in to keep image small.
-RUN pip install --upgrade pip && pip install ".[web,daemon]" mcp
+RUN pip install --upgrade pip && pip install -e ".[web,daemon]" mcp
 
 EXPOSE 8787
 # Default to the web dashboard; override CMD for chat/daemon/voice.

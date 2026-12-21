@@ -12,6 +12,8 @@ import shutil
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
+
 from .config import Settings
 
 _IS_MAC = platform.system() == "Darwin"
@@ -40,15 +42,13 @@ def _ollama_probe() -> tuple[bool, list[str]]:
     """Return (reachable, pulled_model_names). Lets the router skip unpulled models."""
     host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
     try:
-        import httpx
-
         r = httpx.get(host.rstrip("/") + "/api/tags", timeout=1.5)
         if r.status_code == 200:
             models = [m.get("name", "") for m in r.json().get("models", [])]
             return True, [m for m in models if m]
         return False, []
-    except Exception:
-        return shutil.which("ollama") is not None, []
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        return False, []
 
 
 def _audio_available() -> bool:
@@ -58,7 +58,7 @@ def _audio_available() -> bool:
         import sounddevice as sd
 
         return any(d.get("max_input_channels", 0) > 0 for d in sd.query_devices())
-    except Exception:
+    except Exception:  # noqa: BLE001 - optional audio drivers have platform-specific errors
         return False
 
 
@@ -105,7 +105,9 @@ class CapabilityReport:
 
 
 def _desktop_backends() -> dict[str, Any]:
-    has = lambda *t: next((x for x in t if shutil.which(x)), None)  # noqa: E731
+    def has(*tools: str) -> str | None:
+        return next((tool for tool in tools if shutil.which(tool)), None)
+
     return {
         "session": os.environ.get("XDG_SESSION_TYPE", "") or ("macos" if _IS_MAC else ""),
         "keyboard": has("wtype", "xdotool") or ("osascript" if _IS_MAC else None),

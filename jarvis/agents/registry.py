@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from ..core.context import RequestContext
-from ..providers.router import Router
+from ..providers.router import NoUsableModelError, Router
 from .base_agent import Agent
 
 _AUP = (
@@ -102,19 +102,19 @@ _KEYWORDS = {
     "trader": re.compile(
         r"\b(stock|stocks|share|shares|market|trade|trading|trader|buy|sell|"
         r"portfolio|holdings|nifty|sensex|nasdaq|ticker|price of|quote|crypto|"
-        r"bitcoin|invest|order|broker)\b", re.I),
+        r"bitcoin|invest|order|broker)\b", re.IGNORECASE),
     "openclaw": re.compile(
         r"\b(open|launch|start|run app|browse|browser|website|screenshot|screen|"
-        r"click|type|keypress|hotkey|clipboard|firefox|chrome|app|window|desktop)\b", re.I),
+        r"click|type|keypress|hotkey|clipboard|firefox|chrome|app|window|desktop)\b", re.IGNORECASE),
     "hacking": re.compile(
         r"\b(recon|scan|nmap|exploit|payload|xss|sqli|ssrf|idor|cve|pentest|"
-        r"subdomain|nuclei|bounty|vuln|wpscan|metasploit|burp)\b", re.I),
+        r"subdomain|nuclei|bounty|vuln|wpscan|metasploit|burp)\b", re.IGNORECASE),
     "coding": re.compile(
         r"\b(code|function|class|bug|refactor|compile|build|test|python|"
-        r"javascript|rust|git|implement|debug|repo|stack trace)\b", re.I),
+        r"javascript|rust|git|implement|debug|repo|stack trace)\b", re.IGNORECASE),
     "automation": re.compile(
         r"\b(email|calendar|schedule|remind|notion|note|send|message|meeting|"
-        r"draft|reply)\b", re.I),
+        r"draft|reply)\b", re.IGNORECASE),
 }
 
 
@@ -154,5 +154,5 @@ async def route(ctx: RequestContext, router: Router) -> Agent:
         if label in AGENTS:
             _route_cache[key] = label
         return AGENTS.get(label, AGENTS["chat"])
-    except Exception:
+    except (NoUsableModelError, LookupError, AttributeError):
         return AGENTS["chat"]

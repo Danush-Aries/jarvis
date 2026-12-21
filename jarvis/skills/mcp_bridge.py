@@ -22,7 +22,7 @@ def _load_mcp_servers(path: Path) -> dict[str, Any]:
         return {}
     try:
         data = json.loads(path.read_text("utf-8"))
-    except Exception:
+    except (OSError, ValueError):
         return {}
     # Claude config stores servers under "mcpServers".
     return data.get("mcpServers", {}) or {}
@@ -33,7 +33,7 @@ def _make_handler(server_name: str, server_cfg: dict[str, Any], tool_name: str):
         try:
             from mcp import ClientSession, StdioServerParameters
             from mcp.client.stdio import stdio_client
-        except Exception:
+        except ImportError:
             return "[mcp client not installed: pip install mcp]"
         params = StdioServerParameters(
             command=server_cfg.get("command", ""),
@@ -41,13 +41,15 @@ def _make_handler(server_name: str, server_cfg: dict[str, Any], tool_name: str):
             env=server_cfg.get("env"),
         )
         try:
-            async with stdio_client(params) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    result = await session.call_tool(tool_name, kwargs)
-                    parts = [getattr(c, "text", str(c)) for c in result.content]
-                    return "\n".join(parts)[:20000]
-        except Exception as exc:
+            async with (
+                stdio_client(params) as (read, write),
+                ClientSession(read, write) as session,
+            ):
+                await session.initialize()
+                result = await session.call_tool(tool_name, kwargs)
+                parts = [getattr(c, "text", str(c)) for c in result.content]
+                return "\n".join(parts)[:20000]
+        except Exception as exc:  # noqa: BLE001 - MCP errors include SDK exception groups
             return f"[mcp call failed: {exc}]"
 
     return handler
@@ -64,7 +66,7 @@ async def register_mcp_skills(settings: Settings, category: str = "general") -> 
     try:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
-    except Exception:
+    except ImportError:
         return 0
 
     count = 0
@@ -76,22 +78,24 @@ async def register_mcp_skills(settings: Settings, category: str = "general") -> 
             command=cfg["command"], args=cfg.get("args", []), env=cfg.get("env")
         )
         try:
-            async with stdio_client(params) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    listed = await session.list_tools()
-                    for tool in listed.tools:
-                        sk = Skill(
-                            name=f"mcp.{name}.{tool.name}",
-                            description=(tool.description or f"{name} {tool.name}")[:300],
-                            parameters=tool.inputSchema or {"type": "object", "properties": {}},
-                            handler=_make_handler(name, cfg, tool.name),
-                            category=cat,
-                            dangerous=_is_dangerous(name),
-                        )
-                        registry.add(sk)
-                        count += 1
-        except Exception:
+            async with (
+                stdio_client(params) as (read, write),
+                ClientSession(read, write) as session,
+            ):
+                await session.initialize()
+                listed = await session.list_tools()
+                for tool in listed.tools:
+                    sk = Skill(
+                        name=f"mcp.{name}.{tool.name}",
+                        description=(tool.description or f"{name} {tool.name}")[:300],
+                        parameters=tool.inputSchema or {"type": "object", "properties": {}},
+                        handler=_make_handler(name, cfg, tool.name),
+                        category=cat,
+                        dangerous=_is_dangerous(name),
+                    )
+                    registry.add(sk)
+                    count += 1
+        except Exception:  # noqa: BLE001, S112 - isolate unreachable MCP servers
             continue
     return count
 

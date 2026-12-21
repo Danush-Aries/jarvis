@@ -75,13 +75,13 @@ async def _run(cmd: list[str], stdin_text: str, timeout: int) -> dict[str, Any]:
         )
     except asyncio.TimeoutError:
         proc.kill()
-        raise RuntimeError(f"claude CLI timed out after {timeout}s")
+        raise RuntimeError(f"claude CLI timed out after {timeout}s") from None
     if proc.returncode != 0 and not out:
         raise RuntimeError(f"claude CLI failed: {(err or b'').decode('utf-8', 'replace')[:400]}")
     try:
         return json.loads(out.decode("utf-8", "replace"))
-    except Exception as exc:
-        raise RuntimeError(f"claude CLI returned non-JSON: {exc}")
+    except ValueError as exc:
+        raise RuntimeError(f"claude CLI returned non-JSON: {exc}") from exc
 
 
 async def acomplete(messages: list[dict[str, Any]], model: str = "claude-code/sonnet",
@@ -136,5 +136,5 @@ async def adelegate(objective: str, cwd: str | None = None, autonomous: bool = F
     try:
         data = json.loads(out.decode("utf-8", "replace"))
         return data.get("result", "") or (err or b"").decode("utf-8", "replace")[:2000]
-    except Exception:
+    except (ValueError, AttributeError):
         return (out or b"").decode("utf-8", "replace")[:8000]

@@ -35,8 +35,8 @@ def _ollama_pulled(model: str, caps: CapabilityReport) -> bool:
     if not caps.ollama_models:
         return True
     name = model.split("/", 1)[1] if "/" in model else model
-    base = name.split(":", 1)[0]
-    return any(m == name or m.split(":", 1)[0] == base for m in caps.ollama_models)
+    return any(m.removesuffix(":latest") == name.removesuffix(":latest")
+               for m in caps.ollama_models)
 
 
 def is_usable(model: str, caps: CapabilityReport) -> bool:

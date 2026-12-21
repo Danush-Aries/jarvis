@@ -56,12 +56,12 @@ class TTS:
             import edge_tts  # noqa: F401
             if _player():
                 return "edge"
-        except Exception:
+        except (ImportError, OSError):
             pass
         try:
             import piper  # noqa: F401
             return "piper"
-        except Exception:
+        except (ImportError, OSError):
             pass
         if shutil.which("say"):
             return "say"
@@ -129,7 +129,7 @@ class TTS:
                 pcm = b"".join(chunk.audio_int16_bytes for chunk in voice.synthesize(text))
                 sd.play(np.frombuffer(pcm, dtype="int16"), voice.config.sample_rate)
                 sd.wait()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - native playback errors vary by platform
                 print(f"[piper failed: {exc}] {text}")
         elif self._mode == "say":
             subprocess.run(["say", text], check=False)

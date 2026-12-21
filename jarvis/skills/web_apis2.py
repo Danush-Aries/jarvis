@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from ._http import API_ERRORS
 from .base import skill
 
 _UA = {"User-Agent": "Mozilla/5.0 (jarvis)"}
@@ -29,7 +30,7 @@ async def _get(url: str, params: dict | None = None, headers: dict | None = None
         if body[:1] in ("{", "["):
             try:
                 return r.json()
-            except Exception:
+            except ValueError:
                 pass
         return r.text
 
@@ -52,7 +53,7 @@ async def translate_text(text: str, to_lang: str, from_lang: str = "auto") -> st
             if out:
                 return out
         return f"[translate: no result for {text!r}]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[translate failed: {exc}]"
 
 
@@ -70,7 +71,7 @@ async def geo_locate(place: str) -> str:
         return (f"{g['name']}, {g.get('admin1', '')} {g.get('country', '')}".strip()
                 + f": lat {g['latitude']}, lon {g['longitude']} "
                   f"(timezone {g.get('timezone', '?')})")
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[geo failed: {exc}]"
 
 
@@ -85,7 +86,7 @@ async def time_zone(area: str) -> str:
         from zoneinfo import ZoneInfo
         now = datetime.now(ZoneInfo(area))
         return now.strftime(f"{area}: %Y-%m-%d %H:%M:%S %Z (UTC%z)")
-    except Exception:
+    except (ValueError, KeyError, OSError):
         pass
     try:
         d = await _get(f"https://worldtimeapi.org/api/timezone/{area}")
@@ -93,7 +94,7 @@ async def time_zone(area: str) -> str:
             return (f"{area}: {d['datetime']} "
                     f"(abbr {d.get('abbreviation', '?')})")
         return f"[time: no data for {area}]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[time failed: {exc}]"
 
 
@@ -131,11 +132,11 @@ async def fact_number(n: int) -> str:
         d = await _get(f"http://numbersapi.com/{int(n)}", timeout=6)
         if isinstance(d, str) and d.strip() and "<" not in d[:10]:
             return d.strip()
-    except Exception:
+    except API_ERRORS:
         pass
     try:
         return _math_fact(int(n))
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[number fact failed: {exc}]"
 
 
@@ -154,7 +155,7 @@ async def fact_today() -> str:
             e = random.choice(evs)
             return f"On {d.get('date', '')} in {e.get('year')}: {e.get('description')}"
         return "[no on-this-day events]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[today fact failed: {exc}]"
 
 
@@ -167,7 +168,7 @@ async def advice_random() -> str:
         if isinstance(d, dict):
             return (d.get("slip") or {}).get("advice", "[no advice]")
         return "[no advice]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[advice failed: {exc}]"
 
 
@@ -190,7 +191,7 @@ async def github_trending(language: str = "") -> str:
             desc = (it.get("description") or "").strip()
             out.append(f"- {it['full_name']} (★{it.get('stargazers_count', 0):,}) {desc}")
         return "\n".join(out)
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[github failed: {exc}]"
 
 
@@ -211,7 +212,7 @@ async def crypto_market() -> str:
                        f"mcap ${c.get('market_cap', 0):,}, "
                        f"{c.get('price_change_percentage_24h') or 0:+.1f}%/24h)")
         return "\n".join(out)
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[crypto market failed: {exc}]"
 
 
@@ -229,7 +230,7 @@ async def holiday_next(country_code: str) -> str:
         for h in d[:5]:
             out.append(f"- {h.get('date')}: {h.get('localName')} ({h.get('name')})")
         return "\n".join(out)
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[holiday failed: {exc}]"
 
 
@@ -242,7 +243,7 @@ async def iss_location() -> str:
         if isinstance(d, dict) and d.get("iss_position"):
             p = d["iss_position"]
             return f"ISS is at lat {p['latitude']}, lon {p['longitude']} (live)."
-    except Exception:
+    except API_ERRORS:
         pass
     try:
         d = await _get("https://api.wheretheiss.at/v1/satellites/25544")
@@ -251,7 +252,7 @@ async def iss_location() -> str:
                     f"(alt {d.get('altitude', '?'):.0f} km, "
                     f"vel {d.get('velocity', '?'):.0f} km/h).")
         return "[no ISS data]"
-    except Exception as exc:
+    except API_ERRORS as exc:
         return f"[iss failed: {exc}]"
 
 
